@@ -5,6 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
     <title>Wallet Pro | ניהול זיכויים</title>
 
+    <!-- קישור לקובץ manifest.json לתמיכה בהתקנה כ-PWA על מסך הבית -->
+    <link rel="manifest" href="/manifest.json">
+    <!-- אייקון האפליקציה לדפדפן ולמסך הבית -->
+    <link rel="apple-touch-icon" href="/icon.png">
+    <meta name="theme-color" content="#0d6efd">
+
     <!-- ייבוא Bootstrap RTL לעיצוב רספונסיבי עם תמיכה בעברית מימין לשמאל -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.rtl.min.css">
     <!-- ייבוא Bootstrap Icons לאייקונים כמו מצלמה ו-QR -->
@@ -446,6 +452,11 @@
 
     // logout: מנקה את הטוקן מה-localStorage וטוען את הדף מחדש
     function logout() { localStorage.clear(); location.reload(); }
+
+    // רישום Service Worker לתמיכה בהתקנת האפליקציה כ-PWA
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/sw.js');
+    }
 </script>
 </body>
 </html>

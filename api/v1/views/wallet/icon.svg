@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- רקע כהה עם פינות מעוגלות -->
+  <rect width="512" height="512" rx="100" fill="#050811"/>
+
+  <!-- כרטיס הארנק - צבע כחול -->
+  <rect x="80" y="160" width="352" height="220" rx="30" fill="#0d6efd"/>
+
+  <!-- פס עליון כהה על הכרטיס -->
+  <rect x="80" y="160" width="352" height="60" rx="30" fill="#0a58ca"/>
+  <rect x="80" y="190" width="352" height="30" fill="#0a58ca"/>
+
+  <!-- פס מגנטי -->
+  <rect x="80" y="230" width="352" height="28" fill="#0b1e3d"/>
+
+  <!-- טקסט WP לבן במרכז -->
+  <text x="256" y="340" font-family="Arial, sans-serif" font-size="90" font-weight="bold"
+        fill="white" text-anchor="middle" dominant-baseline="middle">WP</text>
+</svg>
