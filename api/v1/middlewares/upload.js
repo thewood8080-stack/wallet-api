@@ -31,10 +31,10 @@ const upload = multer({ storage, fileFilter, limits: { fileSize: 5 * 1024 * 1024
 const uploadToCloudinary = (fileBuffer) => {
   return new Promise((resolve, reject) => {
     cloudinary.uploader.upload_stream(
-      { folder: 'wallet-api' }, // תיקייה בתוך Cloudinary
+      { folder: 'wallet-api', type: 'authenticated' }, // תיקייה בתוך Cloudinary
       (error, result) => {
         if (error) reject(error);
-        else resolve(result.secure_url); // מחזיר את כתובת התמונה
+        else resolve(`private:${result.public_id}.${result.format}`); // מחזיר את כתובת התמונה
       }
     ).end(fileBuffer);
   });

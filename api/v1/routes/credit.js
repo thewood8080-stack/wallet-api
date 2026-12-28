@@ -3,7 +3,7 @@
 
 const express = require('express');
 const router = express.Router();
-const { addCredit, getCredits, useCredit, deleteCredit } = require('../controllers/credit');
+const { addCredit, getCredits, useCredit, deleteCredit, getImage } = require('../controllers/credit');
 const authMiddleware = require('../middlewares/auth');
 const { upload } = require('../middlewares/upload');
 
@@ -15,6 +15,8 @@ router.post('/', authMiddleware, upload.single('image'), addCredit);
 router.get('/', authMiddleware, getCredits);
 
 // PUT /credit/:id: סימון זיכוי כמומש
+router.get('/:id/image', authMiddleware, getImage);
+
 router.put('/:id', authMiddleware, useCredit);
 
 // DELETE /credit/:id: מחיקת זיכוי

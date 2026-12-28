@@ -4,6 +4,14 @@
 const Credit = require('../models/credit');
 const mongoose = require('mongoose');
 const { uploadToCloudinary } = require('../middlewares/upload');
+const { imageUrl: signedUrl, removeImage } = require('../../../utils/images');
+const { encryptText, decryptText } = require('../../../utils/secure');
+
+// view: מה שנשלח ללקוח. כתובת התמונה ב-Cloudinary לא נחשפת
+const view = (c) => ({
+  _id: c._id, storeName: c.storeName, category: c.category, amount: c.amount, expiryDate: c.expiryDate,
+  isUsed: c.isUsed, voucherNumber: decryptText(c.voucherNumber), image: c.image ? `/credit/${c._id}/image` : undefined
+});
 
 // addCredit: הוספת זיכוי חדש
 const addCredit = async (req, res) => {
@@ -22,7 +30,7 @@ const addCredit = async (req, res) => {
     if (validDate && isNaN(validDate.getTime())) validDate = null;
 
     // בדיקות תקינות
-    if (!trimmedStore || trimmedStore.length < 1) {
+    if (!trimmedStore || trimmedStore.length > 60) {
       return res.status(400).json({ msg: 'Store name is required' });
     }
     if (typeof numAmount !== 'number' || isNaN(numAmount) || numAmount < 0) {
@@ -44,15 +52,15 @@ const addCredit = async (req, res) => {
     const credit = new Credit({
       userId: req.user.userId,   // לוקחים את מזהה המשתמש מהטוקן
       storeName: trimmedStore,
-      category: category || 'אחר', // קטגוריה שנשלחה מהטופס
+      category: typeof category === 'string' && category ? category.slice(0, 30) : 'אחר', // קטגוריה שנשלחה מהטופס
       amount: numAmount,
-      voucherNumber: voucherNumber || undefined, // מספר שובר החנות (אם הוזן)
+      voucherNumber: typeof voucherNumber === 'string' && voucherNumber ? encryptText(voucherNumber.slice(0, 60)) : undefined, // מספר שובר החנות (אם הוזן)
       expiryDate: validDate || undefined,
       image: imageUrl            // כתובת התמונה מהענן (אם הועלתה)
     });
     await credit.save();
 
-    res.status(201).json({ msg: 'Credit added successfully', credit });
+    res.status(201).json({ msg: 'Credit added successfully', credit: view(credit) });
   } catch (err) {
     console.error('addCredit error:', err.message);
     res.status(500).json({ msg: 'Failed to add credit' });
@@ -64,7 +72,7 @@ const getCredits = async (req, res) => {
   try {
     // מחפשים רק זיכויים שה userId שלהם תואם למשתמש הנוכחי
     const credits = await Credit.find({ userId: req.user.userId });
-    res.status(200).json(credits);
+    res.status(200).json(credits.map(view));
   } catch (err) {
     res.status(500).json({ msg: 'Failed to fetch credits' });
   }
@@ -89,7 +97,7 @@ const useCredit = async (req, res) => {
 
     if (!credit) return res.status(404).json({ msg: 'Credit not found' });
 
-    res.status(200).json({ msg: 'Credit marked as used', credit });
+    res.status(200).json({ msg: 'Credit marked as used', credit: view(credit) });
   } catch (err) {
     res.status(500).json({ msg: 'Failed to update credit' });
   }
@@ -110,10 +118,24 @@ const deleteCredit = async (req, res) => {
 
     if (!credit) return res.status(404).json({ msg: 'Credit not found' });
 
+    await removeImage(credit.image);
     res.status(200).json({ msg: 'Credit deleted successfully' });
   } catch (err) {
     res.status(500).json({ msg: 'Failed to delete credit' });
   }
 };
 
-module.exports = { addCredit, getCredits, useCredit, deleteCredit };
+// getImage: התמונה עוברת דרך השרת, ורק לבעל הזיכוי
+const getImage = async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(400).json({ msg: 'Invalid id' });
+    const credit = await Credit.findOne({ _id: req.params.id, userId: req.user.userId });
+    if (!credit || !credit.image) return res.status(404).json({ msg: 'Image not found' });
+    const file = await fetch(signedUrl(credit.image));
+    if (!file.ok) return res.status(502).json({ msg: 'Image unavailable' });
+    res.set('Cache-Control', 'private, no-store').type(file.headers.get('content-type') || 'image/jpeg');
+    res.send(Buffer.from(await file.arrayBuffer()));
+  } catch (err) { res.status(500).json({ msg: 'Failed to load image' }); }
+};
+
+module.exports = { addCredit, getCredits, useCredit, deleteCredit, getImage };

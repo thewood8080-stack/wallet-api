@@ -1,6 +1,6 @@
 // controllers/passkey.js: כניסה עם נעילת הטלפון (ציור, קוד או טביעת אצבע)
 // הטלפון בודק את הנעילה, והשרת מאמת חתימה. הטביעה והציור לא נשלחים לשרת
-const jwt = require('jsonwebtoken');
+const { issueToken } = require('../../../utils/secure');
 const server = require('@simplewebauthn/server');
 const User = require('../models/user');
 
@@ -74,8 +74,7 @@ const loginVerify = async (req, res) => {
     passkey.counter = authenticationInfo.newCounter;
     user.challenge = undefined;
     await user.save();
-    const token = jwt.sign({ userId: user._id, email: user.email }, process.env.JWT_SECRET, { expiresIn: '1d' });
-    res.json({ token });
+    res.json({ token: issueToken(user) });
   } catch (err) { console.error('passkey:', err.message); fail(res, 401); }
 };
 
