@@ -8,7 +8,6 @@ const Credit = require('../api/v1/models/credit');
 
 const { EJSON } = mongoose.mongo.BSON; // שומר על סוגי הנתונים (מזהים ותאריכים)
 const FOLDER = 'wallet-backups/';
-const KEEP = 30; // כמה גיבויים יומיים שומרים
 const CLOUD = { resource_type: 'raw', type: 'authenticated' };
 
 // מפתח ההצפנה נגזר מהמשתנה BACKUP_KEY
@@ -45,9 +44,6 @@ const runBackup = async () => {
   const name = new Date().toISOString().slice(0, 10) + '.bin';
   await upload(encrypt({ users, credits }), name);
 
-  const list = await cloudinary.api.resources({ ...CLOUD, prefix: FOLDER, max_results: 100 });
-  const old = list.resources.map(r => r.public_id).sort().slice(0, -KEEP);
-  if (old.length) await cloudinary.api.delete_resources(old, CLOUD);
   console.log(`Backup saved: ${name} (${users.length} users, ${credits.length} credits)`);
 };
 
