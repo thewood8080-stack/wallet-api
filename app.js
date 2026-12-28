@@ -46,6 +46,7 @@ app.use('/user', userRouter);
 app.use('/credit', creditRouter);
 app.use('/passkey', require('./api/v1/routes/passkey'));
 // ספריית הדפדפן מוגשת מהשרת שלנו, לא מאתר חיצוני
+app.use('/vendor/barcode', express.static(require('path').join(__dirname, 'node_modules/jsbarcode/dist')));
 app.use('/vendor', express.static(require('path').join(__dirname, 'node_modules/@simplewebauthn/browser/dist/bundle')));
 
 // חיבור למסד נתונים MongoDB

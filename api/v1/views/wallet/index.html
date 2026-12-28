@@ -206,7 +206,7 @@
             <div class="modal-body text-center pt-0">
                 <!-- רקע לבן נדרש כדי שה-QR יהיה סריק -->
                 <div class="bg-white p-3 rounded-3 d-inline-block mb-3">
-                    <img id="qrImage" src="" style="width:200px; height:200px;">
+                    <svg id="barcode" style="max-width:100%; height:auto;"></svg>
                 </div>
                 <div id="qrDetails" class="text-white-50 small"></div>
             </div>
@@ -220,6 +220,7 @@
 <!-- ייבוא Bootstrap JS לתפקוד מודלים וקומפוננטים -->
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 <script src="/vendor/index.umd.min.js"></script>
+<script src="/vendor/barcode/JsBarcode.all.min.js"></script>
 <script>
     // כתובת בסיס ה-API: origin של הדף הנוכחי
     const API = window.location.origin || '';
@@ -399,7 +400,7 @@
                 ${item.image ? `<img src="${item.image}" class="w-100 rounded-3 mb-3" style="height:120px; object-fit:cover; cursor:pointer" onclick="openFullImage('${item.image}')">` : ''}
                 <div class="fs-2 fw-bold">&#8362;${item.amount}</div>
                 <div class="text-white-50 small mb-3">תוקף: ${item.expiryDate ? new Date(item.expiryDate).toLocaleDateString('he-IL') : 'ללא'}</div>
-                <button class="btn btn-outline-light btn-sm w-100 mb-2" onclick="showQR('${item.storeName}', ${item.amount}, '${item.expiryDate}', '${item.voucherNumber || ''}')"><i class="bi bi-qr-code me-1"></i>הצג QR לקופה</button>
+                <button class="btn btn-outline-light btn-sm w-100 mb-2" onclick="showQR('${item.storeName}', ${item.amount}, '${item.expiryDate}', '${item.voucherNumber || ''}')"><i class="bi bi-upc-scan me-1"></i>הצג ברקוד לקופה</button>
                 <div class="d-flex gap-2">
                     <button class="btn btn-success btn-sm w-100" onclick="useItem('${item._id}')">מימוש</button>
                     <button class="btn btn-outline-danger btn-sm w-100" onclick="deleteItem('${item._id}')">מחק</button>
@@ -470,16 +471,18 @@
         document.getElementById('cameraBtn').classList.remove('d-none');
     }
 
-    // showQR: יוצר QR קוד לזיכוי דרך API חיצוני ומציג במודל
+    // showQR: ברקוד פסים של מספר השובר, נוצר בתוך הטלפון ולא נשלח לשום מקום
     function showQR(store, amount, expiryDate, voucherNumber) {
         const expiry = expiryDate && expiryDate !== 'undefined' ? new Date(expiryDate).toLocaleDateString('he-IL') : 'ללא';
-        // בניית טקסט ה-QR: תמיד כולל שם חנות, סכום ותוקף. מספר שובר מתווסף אם קיים
-        const qrText = (voucherNumber ? voucherNumber + ' | ' : '') + store + ' | ' + amount + ' | ' + expiry;
-        // שימוש ב-API חינמי שמייצר תמונת QR לפי טקסט
-        const qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=' + encodeURIComponent(qrText);
-        document.getElementById('qrModalTitle').innerText = store + ' — &#8362;' + amount;
-        document.getElementById('qrImage').src = qrUrl;
-        document.getElementById('qrDetails').innerText = (voucherNumber ? 'שובר: ' + voucherNumber + ' | ' : '') + 'תוקף: ' + expiry;
+        const barcode = document.getElementById('barcode');
+        barcode.style.display = 'none';
+        if (voucherNumber) {
+            // אם יש תווים שברקוד לא תומך בהם, מוצג רק המספר
+            try { JsBarcode(barcode, voucherNumber, { format: 'CODE128', height: 90, displayValue: true }); barcode.style.display = ''; }
+            catch (e) { console.warn('barcode failed'); }
+        }
+        document.getElementById('qrModalTitle').innerText = store + ' — ₪' + amount;
+        document.getElementById('qrDetails').innerText = (voucherNumber ? 'שובר: ' + voucherNumber : 'לא הוזן מספר שובר') + ' | תוקף: ' + expiry;
         new bootstrap.Modal(document.getElementById('qrModal')).show();
     }
 
