@@ -86,8 +86,16 @@
         </div>
     </div>
 
+    <!-- מסך נעילה: פתיחה עם ציור, קוד או טביעת אצבע של הטלפון -->
+    <div id="lockSection" class="section text-center">
+        <h4 class="fw-bold my-4">הארנק נעול</h4>
+        <button class="btn btn-primary w-100 py-2 mb-3" onclick="unlock()">פתח נעילה</button>
+        <button class="btn btn-outline-light w-100" onclick="showSection('loginSection')">כניסה עם סיסמה</button>
+    </div>
+
     <!-- סקשן דשבורד: טופס הוספת זיכוי + רשת קטגוריות -->
     <div id="dashboardSection" class="section">
+        <button id="enableLockBtn" class="btn btn-outline-light w-100 mb-3 d-none" onclick="enableLock()">הפעל כניסה עם נעילת הטלפון</button>
         <div class="mb-3">
             <h4 class="fw-bold mb-1">הוספת זיכוי חדש</h4>
             <p class="text-white-50 small mb-0">מלא את הפרטים ולחץ "שמור זיכוי" כדי להוסיף זיכוי לרשימה</p>
@@ -211,11 +219,16 @@
 
 <!-- ייבוא Bootstrap JS לתפקוד מודלים וקומפוננטים -->
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="/vendor/index.umd.min.js"></script>
 <script>
     // כתובת בסיס ה-API: origin של הדף הנוכחי
     const API = window.location.origin || '';
-    // טוקן JWT שמור ב-localStorage
-    let token = localStorage.getItem('token') || '';
+    // מזהה המפתח, קיים אם הופעלה בטלפון הזה כניסה עם נעילה
+    let passkeyId = localStorage.getItem('passkeyId');
+    // עם נעילה הטוקן נשמר רק עד סגירת האפליקציה (sessionStorage), בלי נעילה ב-localStorage
+    const tokenStore = () => passkeyId ? sessionStorage : localStorage;
+    if (passkeyId) localStorage.removeItem('token');
+    let token = tokenStore().getItem('token') || '';
     // מערך כל הזיכויים הפעילים של המשתמש
     let allItems = [];
     // תמונה שצולמה, נשמרת כ-Blob לפני שליחה לשרת
@@ -234,6 +247,49 @@
         loadData();
         // שמירת המצב הראשוני בהיסטוריה לתמיכה בכפתור חזור
         history.replaceState({ section: 'dashboard' }, '');
+        if (!passkeyId && window.PublicKeyCredential) document.getElementById('enableLockBtn').classList.remove('d-none');
+    } else if (passkeyId) {
+        showSection('lockSection');
+        unlock();
+    }
+
+    // post: שליחת בקשת JSON לשרת
+    async function post(path, body) {
+        const headers = { 'Content-Type': 'application/json' };
+        if (token) headers.Authorization = `Bearer ${token}`;
+        const res = await fetch(`${API}${path}`, { method: 'POST', headers, body: JSON.stringify(body || {}) });
+        if (!res.ok) throw Object.assign(new Error('request failed'), { status: res.status });
+        return res.json();
+    }
+
+    // enableLock: הפעלת כניסה עם נעילת הטלפון
+    async function enableLock() {
+        try {
+            const optionsJSON = await post('/passkey/register-options');
+            const response = await SimpleWebAuthnBrowser.startRegistration({ optionsJSON });
+            const { id } = await post('/passkey/register-verify', response);
+            localStorage.setItem('passkeyId', id);
+            sessionStorage.setItem('token', token);
+            localStorage.removeItem('token');
+            alert("הופעל! בפתיחה הבאה תתבקש לפתוח את הנעילה.");
+            location.reload();
+        } catch (e) {
+            alert(e.status === 401 ? "ההתחברות פגה. התנתק, התחבר ונסה שוב." : "ההפעלה לא הושלמה");
+        }
+    }
+
+    // unlock: פתיחה עם נעילת הטלפון
+    async function unlock() {
+        try {
+            const optionsJSON = await post('/passkey/login-options', { id: passkeyId });
+            const response = await SimpleWebAuthnBrowser.startAuthentication({ optionsJSON });
+            const data = await post('/passkey/login-verify', response);
+            sessionStorage.setItem('token', data.token);
+            location.reload();
+        } catch (e) {
+            // המפתח לא מוכר בשרת: חוזרים לכניסה עם סיסמה
+            if (e.status === 404) { localStorage.removeItem('passkeyId'); passkeyId = null; showSection('loginSection'); }
+        }
     }
 
     // טיפול בכפתור חזור של הדפדפן/נייד
@@ -447,11 +503,11 @@
         const pass = document.getElementById('loginPassword').value;
         const res = await fetch(`${API}/user/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password: pass }) });
         const data = await res.json();
-        if(res.ok) { localStorage.setItem('token', data.token); location.reload(); } else alert("שגיאה");
+        if(res.ok) { tokenStore().setItem('token', data.token); location.reload(); } else alert("שגיאה");
     }
 
     // logout: מנקה את הטוקן מה-localStorage וטוען את הדף מחדש
-    function logout() { localStorage.clear(); location.reload(); }
+    function logout() { localStorage.removeItem('token'); sessionStorage.clear(); location.reload(); }
 
     // רישום Service Worker לתמיכה בהתקנת האפליקציה כ-PWA
     if ('serviceWorker' in navigator) {
